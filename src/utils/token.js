@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
-const JWT_EXPIRES_IN = "15m"; 
-const JWT_REFRESH_EXPIRES_IN = "7d"; 
+const JWT_EXPIRES_IN = "15m";
+const JWT_REFRESH_EXPIRES_IN = "7d";
 export const generateTokens = (user) => {
   const accessToken = jwt.sign(
     { userId: user._id, email: user.email, role: user.role },
@@ -17,11 +17,7 @@ export const generateTokens = (user) => {
   return { accessToken, refreshToken };
 };
 
-export const setRefreshTokenCookie = (res, refreshToken) => {
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  });
-};
+
+
+
+

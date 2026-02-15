@@ -1,6 +1,6 @@
 
 import User from "../models/user.model.js";
-import { generateTokens, setRefreshTokenCookie } from "../utils/token.js";
+import { generateTokens} from "../utils/token.js";
 import jwt from "jsonwebtoken";
 
 
@@ -26,15 +26,15 @@ export const loginController = async (req, res) => {
     if (!isMatch)
       return res.status(401).json({ message: "Invalid password" });
 
-    
+
     const { accessToken, refreshToken } = generateTokens(user)
 
 
 
-    setRefreshTokenCookie(res, refreshToken);
+    
 
 
-    res.status(200).json({ user, token: accessToken });
+    res.status(200).json({ user, token: accessToken, refreshToken });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error" });
@@ -54,7 +54,7 @@ export const oauthLoginController = async (req, res) => {
 
     let user = await User.findOne({ email });
 
-   
+
     if (!user) {
       user = await User.create({
         email,
@@ -65,20 +65,21 @@ export const oauthLoginController = async (req, res) => {
         emailVerified: new Date(),
       });
     } else if (!user.provider) {
-  
+
       user.provider = provider;
       user.providerId = providerId;
       await user.save();
     }
 
-  
+
     const { accessToken, refreshToken } = generateTokens(user)
+ 
 
 
 
-    setRefreshTokenCookie(res, refreshToken);
+   
 
-    return res.status(200).json({ user, token: accessToken });
+    return res.status(200).json({ user, token: accessToken, refreshToken });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: "Server error" });
@@ -88,7 +89,7 @@ export const oauthLoginController = async (req, res) => {
 
 export const logoutController = async (req, res) => {
   try {
-   
+
     res.clearCookie("refreshToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -120,19 +121,19 @@ export const registerController = async (req, res) => {
       return res.status(409).json({ message: "User with this email already exists" });
     }
 
- 
+
 
 
     const newUser = await User.create({
       name,
       email,
       password,
-      provider: "credentials", 
+      provider: "credentials",
     });
 
 
 
- 
+
     return res.status(201).json({
       message: "Registration successful",
       success: true
@@ -147,18 +148,30 @@ export const registerController = async (req, res) => {
 
 
 
+
+
+
+
 export const refreshTokenController = (req, res) => {
-  const refreshToken = req.cookies.refreshToken;
+ 
+
+
+  const authHeader = req.headers.authorization;
+  let refreshToken;
+
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    refreshToken = authHeader.split(" ")[1];
+  } else if (req.cookies?.refreshToken) {
+    refreshToken = req.cookies.refreshToken;
+  }
 
   if (!refreshToken) {
-    return res.status(401).json({ message: "No refresh token" });
+    return res.status(401).json({ message: "No refresh token provided" });
   }
 
   try {
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.JWT_REFRESH_SECRET
-    );
+
+    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
 
     const newAccessToken = jwt.sign(
       {
@@ -170,10 +183,15 @@ export const refreshTokenController = (req, res) => {
       { expiresIn: "15m" }
     );
 
+  
+
+
     return res.status(200).json({
       accessToken: newAccessToken,
+
     });
   } catch (err) {
-    return res.status(403).json({ message: "Invalid refresh token" });
+    console.error("Refresh token error:", err);
+    return res.status(403).json({ message: "Invalid or expired refresh token" });
   }
 };
